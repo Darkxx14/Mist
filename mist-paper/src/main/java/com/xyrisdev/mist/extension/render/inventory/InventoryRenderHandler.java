@@ -1,6 +1,10 @@
 package com.xyrisdev.mist.extension.render.inventory;
 
+import com.xyrisdev.mist.Mist;
 import com.xyrisdev.mist.api.chat.context.ChatContext;
+import com.xyrisdev.mist.extension.render.inventory.impl.InventoryRenderService;
+import net.kyori.adventure.text.event.ClickCallback;
+import java.time.Duration;
 import com.xyrisdev.mist.api.chat.extension.ExtensionHandler;
 import com.xyrisdev.mist.extension.render.common.RenderHandler;
 import com.xyrisdev.mist.extension.render.config.RenderConfiguration;
@@ -139,7 +143,19 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 	) {
 		Component result = TextParser.parse(player, processor)
 				.clickEvent(
-						ClickEvent.runCommand("/mistcallback " + id)
+						ClickEvent.callback(
+									audience -> {
+										if (audience instanceof Player clicker) {
+											Mist.INSTANCE.scheduler().runAtEntity(clicker, task ->
+													InventoryRenderService.get().render(clicker, id)
+											);
+										}
+									},
+									ClickCallback.Options.builder()
+											.uses(ClickCallback.UNLIMITED_USES)
+											.lifetime(Duration.ofHours(1))
+											.build()
+							)
 				);
 
 		if (type == InventoryRenderType.ITEM && !items.isEmpty()) {
@@ -149,15 +165,17 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 				final int amount = item.getAmount();
 
 				final Component itemName = item.hasItemMeta() && item.getItemMeta().hasDisplayName()
-								? item.getItemMeta().displayName()
-								: Component.text(
-								English.plural(
-										Arrays.stream(item.getType().name().split("_"))
-												.map(word -> word.charAt(0) + word.substring(1).toLowerCase())
-												.collect(Collectors.joining(" ")),
-										amount
-								)
-						);
+						? item.getItemMeta().displayName()
+						: item.hasItemMeta() && item.getItemMeta().hasItemName()
+						  ? item.getItemMeta().itemName()
+						  : Component.text(
+						English.plural(
+								Arrays.stream(item.getType().name().split("_"))
+										.map(word -> word.charAt(0) + word.substring(1).toLowerCase())
+										.collect(Collectors.joining(" ")),
+								amount
+						)
+				);
 
 				result = result.replaceText(builder ->
 						builder.matchLiteral("<item>").replacement(itemName)

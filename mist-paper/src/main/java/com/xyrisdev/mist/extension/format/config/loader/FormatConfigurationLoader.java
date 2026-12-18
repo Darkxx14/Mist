@@ -4,7 +4,6 @@ import com.xyrisdev.library.config.CachableConfiguration;
 import com.xyrisdev.mist.extension.format.config.FormatConfiguration;
 import com.xyrisdev.mist.extension.format.entry.ClickAction;
 import com.xyrisdev.mist.extension.format.entry.FormatEntry;
-import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -56,18 +55,12 @@ public class FormatConfigurationLoader {
 			return null;
 		}
 
-		final String normalized = rawType.trim()
-								 .toUpperCase()
-								 .replace(' ', '_')
-								 .replace('-', '_');
+		final ClickAction.Type type = ClickAction.parseType(rawType);
 
-		try {
-			return new ClickAction(
-					ClickEvent.Action.valueOf(normalized),
-					value
-			);
-		} catch (IllegalArgumentException ignored) {
+		if (type == null) {
 			return null;
 		}
+
+		return new ClickAction(type, value);
 	}
 }

@@ -1,6 +1,5 @@
 package com.xyrisdev.mist.command.internal;
 
-import com.xyrisdev.mist.command.MistCallbackCommand;
 import com.xyrisdev.mist.command.MistCommand;
 import com.xyrisdev.mist.command.internal.exception.HandledParseException;
 import com.xyrisdev.mist.command.internal.argument.AnnouncementArgument;
@@ -61,8 +60,7 @@ public class MistCommandManager {
 				new AnnouncementsCommand(),
 				new SimilarityCommand(),
 				new ReloadCommand(),
-				new DumpCommand(),
-				new MistCallbackCommand()
+				new DumpCommand()
 		);
 
 		ToggleCommands.register();

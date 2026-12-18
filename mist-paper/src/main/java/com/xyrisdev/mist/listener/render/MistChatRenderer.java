@@ -53,12 +53,11 @@ public final class MistChatRenderer {
 			if (entry.action() != null) {
 				final String value = PlainTextComponentSerializer.plainText().serialize(TextParser.parse(player, entry.action().value()));
 
-				result = result.clickEvent(
-						ClickEvent.clickEvent(
-								entry.action().action(),
-								value
-						)
-				);
+				final ClickEvent click = entry.action().toEvent(value);
+
+				if (click != null) {
+					result = result.clickEvent(click);
+				}
 			}
 
 			return result;
