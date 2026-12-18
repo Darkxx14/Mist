@@ -25,7 +25,7 @@ public class MistCommandManager {
 
 	public static void of(@NotNull Plugin plugin) {
 		if (commandManager != null) {
-			throw new IllegalStateException("MistCommandManager already initialized");
+			throw new IllegalStateException("MistCommandManager already initialized.");
 		}
 
 		// cmd manager setup
