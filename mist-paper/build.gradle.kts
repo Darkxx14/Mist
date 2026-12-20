@@ -24,9 +24,20 @@ java {
 repositories {
     mavenCentral()
     maven("https://repo.extendedclip.com/content/repositories/placeholderapi/")
-    maven("https://repo.xyrisdev.com/repository/maven-public/")
+    maven("https://repo.vinayakdev.com/repository/maven-public") //used to be xyrisdev repo
     maven("https://repo.tcoded.com/releases")
     maven("https://repo.essentialsx.net/releases/")
+    maven("https://repo.artillex-studios.com/releases/") {
+        content { includeModule("com.artillexstudios", "AxVaults") }
+    }
+}
+
+val axVaults by configurations.creating
+
+val axVaultsApi by tasks.registering(Jar::class) {
+    from(axVaults.elements.map { jars -> jars.map { zipTree(it) } }) { include("com/artillexstudios/axvaults/**") }
+    archiveFileName.set("axvaults-api.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("api"))
 }
 
 dependencies {
@@ -52,6 +63,9 @@ dependencies {
     paperLibrary(libs.h2)
     paperLibrary(libs.mongodb.driver.sync)
     paperLibrary(libs.hikaricp)
+
+    axVaults("com.artillexstudios:AxVaults:2.14.0") { isTransitive = false }
+    compileOnly(files(axVaultsApi))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -155,6 +169,10 @@ paper {
         register("LuckPerms") {
             load = PaperPluginDescription.RelativeLoadOrder.BEFORE
             required = true
+        }
+        register("AxVaults") {
+            load = PaperPluginDescription.RelativeLoadOrder.BEFORE
+            required = false
         }
         register("Essentials") {
             load = PaperPluginDescription.RelativeLoadOrder.BEFORE

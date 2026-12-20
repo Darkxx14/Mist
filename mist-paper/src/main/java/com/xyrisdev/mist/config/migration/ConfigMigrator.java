@@ -65,6 +65,7 @@ public record ConfigMigrator(@NotNull MigrationContext ctx) {
 		final Path target = new File(backupDir, ctx.file() + "_" + version + ".yml").toPath();
 
 		try {
+			Files.createDirectories(target.getParent());
 			Files.copy(
 					ctx.configFile().toPath(),
 					target,

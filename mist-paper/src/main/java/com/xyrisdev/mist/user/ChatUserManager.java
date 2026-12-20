@@ -1,5 +1,6 @@
 package com.xyrisdev.mist.user;
 
+import com.xyrisdev.mist.util.logger.MistLogger;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;

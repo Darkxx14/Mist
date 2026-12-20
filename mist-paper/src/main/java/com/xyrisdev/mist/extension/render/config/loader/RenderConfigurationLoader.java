@@ -13,6 +13,7 @@ public class RenderConfigurationLoader {
 				section(config.getSection("item")),
 				section(config.getSection("ender_chest")),
 				section(config.getSection("shulker_box")),
+				section(config.getSection("vault")),
 				section(config.getSection("command"))
 		);
 	}

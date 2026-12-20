@@ -48,6 +48,15 @@ shulker_box:
   hover_text:
     - "<gray>Click to view <papi:player_name>'s shulker box"
 
+vault:
+  enabled: true
+  prefix:
+    - "<pv$num>"
+    - "<vault$num>"
+  processor: "<m_light_blue><italic>[<papi:player_name>'s Vault <vault>]</italic></m_light_blue>"
+  hover_text:
+    - "<gray>Click to view <papi:player_name>'s vault <vault>"
+
 command:
   enabled: true
   prefix:
@@ -59,4 +68,4 @@ command:
 
 # do not edit this value
 # used for automatic migration tracking
-config_version: 1
+config_version: 2

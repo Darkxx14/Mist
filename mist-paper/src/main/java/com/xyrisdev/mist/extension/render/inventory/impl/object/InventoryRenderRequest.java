@@ -14,7 +14,8 @@ import java.util.UUID;
 public record InventoryRenderRequest(
 		@NotNull Player owner,
 		@NotNull InventoryRenderType type,
-		@NotNull List<ItemStack> items
+		@NotNull List<ItemStack> items,
+		int vault
 ) {
 
 	public @NotNull UUID capture() {
@@ -28,7 +29,8 @@ public record InventoryRenderRequest(
 				id,
 				owner,
 				type,
-				filteredItems
+				filteredItems,
+				vault
 		);
 
 		return InventoryRenderService.get().capture(entry);

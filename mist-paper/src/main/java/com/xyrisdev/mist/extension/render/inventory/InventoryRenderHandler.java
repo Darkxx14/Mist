@@ -2,6 +2,7 @@ package com.xyrisdev.mist.extension.render.inventory;
 
 import com.xyrisdev.mist.Mist;
 import com.xyrisdev.mist.api.chat.context.ChatContext;
+import com.xyrisdev.mist.hook.impl.AxVaultsHook;
 import com.xyrisdev.mist.extension.render.inventory.impl.InventoryRenderService;
 import net.kyori.adventure.text.event.ClickCallback;
 import java.time.Duration;
@@ -23,7 +24,11 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -60,6 +65,12 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 			}
 		}
 
+		if (this.config.vault().enabled()) {
+			for (String prefix : this.config.vault().prefix()) {
+				renderVaults(ctx, player, message, prefix);
+			}
+		}
+
 		if (this.config.shulkerBox().enabled()) {
 			for (String prefix : this.config.shulkerBox().prefix()) {
 				if (message.contains(prefix)) {
@@ -69,13 +80,45 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 		}
 	}
 
+	/** Every number typed with the prefix, such as <pv1> and <pv2>. Unknown vaults stay as typed. */
+	private void renderVaults(@NotNull ChatContext ctx, @NotNull Player player, @NotNull String message, @NotNull String prefix) {
+		final int at = prefix.indexOf("$num");
+
+		if (at < 0) {
+			return;
+		}
+
+		final Matcher matcher = Pattern.compile(
+				Pattern.quote(prefix.substring(0, at)) + "([1-9][0-9]{0,2})" + Pattern.quote(prefix.substring(at + 4))
+		).matcher(message);
+		final Set<String> done = new HashSet<>();
+
+		while (matcher.find()) {
+			if (!done.add(matcher.group())) {
+				continue;
+			}
+
+			final int number = Integer.parseInt(matcher.group(1));
+			final List<ItemStack> items = AxVaultsHook.vault(player, number);
+
+			if (items != null) {
+				share(ctx, player, InventoryRenderType.VAULT, this.config.vault().processor(), matcher.group(), items, number);
+			}
+		}
+	}
+
 	private void render(@NotNull ChatContext ctx, @NotNull Player player, @NotNull InventoryRenderType type, @NotNull String processor, @NotNull String prefix) {
-		final List<ItemStack> items = collect(player, type);
+		share(ctx, player, type, processor, prefix, collect(player, type), 0);
+	}
+
+	private void share(@NotNull ChatContext ctx, @NotNull Player player, @NotNull InventoryRenderType type, @NotNull String processor,
+					   @NotNull String prefix, @NotNull List<ItemStack> items, int vault) {
 
 		final UUID id = InventoryRenderRequest.builder()
 				.owner(player)
 				.type(type)
 				.items(items)
+				.vault(vault)
 				.build()
 				.capture();
 
@@ -84,12 +127,15 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 			case ITEM -> List.of();
 			case ENDER_CHEST -> this.config.enderChest().hoverText();
 			case SHULKER_BOX -> this.config.shulkerBox().hoverText();
+			case VAULT -> this.config.vault().hoverText().stream()
+					.map(line -> line.replace("<vault>", String.valueOf(vault)))
+					.toList();
 		};
 
 		final Component display = displayComponent(
 				player,
 				type,
-				processor,
+				processor.replace("<vault>", String.valueOf(vault)),
 				id,
 				items,
 				hoverText
@@ -124,6 +170,8 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 				yield items;
 			}
 
+			case VAULT -> List.of(); // read by renderVaults
+
 			case SHULKER_BOX -> {
 				final ItemStack hand = player.getInventory().getItemInMainHand();
 
@@ -157,6 +205,9 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 											.build()
 							)
 				);
+
+		// discordchat finds the share by this; shift-clicking it only pastes the text
+		result = result.insertion("mist:share:" + id);
 
 		if (type == InventoryRenderType.ITEM && !items.isEmpty()) {
 			final ItemStack item = items.getFirst();

@@ -9,6 +9,7 @@ public record RenderConfiguration(
 		@NotNull SectionConfig item,
 		@NotNull SectionConfig enderChest,
 		@NotNull SectionConfig shulkerBox,
+		@NotNull SectionConfig vault,
 		@NotNull SectionConfig command
 ) {
 

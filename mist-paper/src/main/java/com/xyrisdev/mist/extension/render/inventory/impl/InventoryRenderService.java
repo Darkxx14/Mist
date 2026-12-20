@@ -40,6 +40,7 @@ public class InventoryRenderService {
 			case ENDER_CHEST -> new Menu(InventoryType.ENDER_CHEST, Component.text(name + "'s Ender Chest"));
 			case SHULKER_BOX -> new Menu(InventoryType.SHULKER_BOX, Component.text(name + "'s Shulker Box"));
 			case ITEM -> new Menu(9, Component.text(name + "'s Item"));
+			case VAULT -> new Menu(Math.max(9, entry.items().size()), Component.text(name + "'s Vault " + entry.vault()));
 		};
 
 		for (int i = 0; i < entry.items().size(); i++) {

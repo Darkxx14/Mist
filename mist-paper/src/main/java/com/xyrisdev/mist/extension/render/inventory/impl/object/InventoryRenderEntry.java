@@ -11,5 +11,6 @@ public record InventoryRenderEntry(
 		@NotNull UUID id,
 		@NotNull Player owner,
 		@NotNull InventoryRenderType type,
-		@NotNull List<ItemStack> items
+		@NotNull List<ItemStack> items,
+		int vault
 ) {}
