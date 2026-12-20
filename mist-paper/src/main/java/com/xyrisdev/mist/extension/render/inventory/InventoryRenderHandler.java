@@ -80,7 +80,6 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 		}
 	}
 
-	/** Every number typed with the prefix, such as <pv1> and <pv2>. Unknown vaults stay as typed. */
 	private void renderVaults(@NotNull ChatContext ctx, @NotNull Player player, @NotNull String message, @NotNull String prefix) {
 		final int at = prefix.indexOf("$num");
 
@@ -170,7 +169,7 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 				yield items;
 			}
 
-			case VAULT -> List.of(); // read by renderVaults
+			case VAULT -> List.of();
 
 			case SHULKER_BOX -> {
 				final ItemStack hand = player.getInventory().getItemInMainHand();
@@ -206,7 +205,6 @@ public record InventoryRenderHandler(@NotNull RenderConfiguration config) implem
 							)
 				);
 
-		// discordchat finds the share by this; shift-clicking it only pastes the text
 		result = result.insertion("mist:share:" + id);
 
 		if (type == InventoryRenderType.ITEM && !items.isEmpty()) {

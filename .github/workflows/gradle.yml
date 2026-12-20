@@ -57,5 +57,5 @@ jobs:
             Commit:
             [`${{ github.sha }}`](${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }})
           files: |
-            api/build/libs/*.jar
-            paper/build/libs/*.jar
+            mist-api/build/libs/*.jar
+            mist-paper/build/libs/*.jar
