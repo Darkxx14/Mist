@@ -3,13 +3,25 @@ package com.xyrisdev.mist.extension.render.inventory.impl;
 import com.xyrisdev.library.menu.Menu;
 import com.xyrisdev.mist.extension.render.inventory.impl.cache.InventoryRenderCache;
 import com.xyrisdev.mist.extension.render.inventory.impl.object.InventoryRenderEntry;
+import com.xyrisdev.mist.Mist;
+import com.xyrisdev.mist.config.ConfigType;
+import com.xyrisdev.mist.extension.render.config.MenuLayout;
+import com.xyrisdev.mist.extension.render.inventory.InventoryRender;
+import com.xyrisdev.mist.util.inventory.ShulkerUtil;
+import com.xyrisdev.mist.util.text.TextParser;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 @SuppressWarnings("java:S6548")
 public class InventoryRenderService {
@@ -17,9 +29,19 @@ public class InventoryRenderService {
 	private static final InventoryRenderService INSTANCE = new InventoryRenderService();
 	private final InventoryRenderCache cache = new InventoryRenderCache();
 
-	public @NotNull UUID capture(@NotNull InventoryRenderEntry entry) {
+	public @NotNull UUID capture(@NotNull Player owner, @NotNull InventoryRender render, @NotNull List<ItemStack> items, int number) {
+		final List<ItemStack> filled = items.stream()
+				.map(item -> item != null ? item : new ItemStack(Material.AIR))
+				.toList();
+
+		final InventoryRenderEntry entry = new InventoryRenderEntry(UUID.randomUUID(), owner, render, filled, number);
+
 		this.cache.put(entry);
 		return entry.id();
+	}
+
+	public void limits(@NotNull Duration expiry, int maxPerPlayer) {
+		this.cache.limits(expiry, maxPerPlayer);
 	}
 
 	public void invalidate(@NotNull Player player) {
@@ -33,25 +55,65 @@ public class InventoryRenderService {
 			return;
 		}
 
-		final String name = entry.owner().getName();
+		menu(viewer, entry.owner(), entry.render().key(), title -> entry.render().fill(title, entry.number()), entry.items())
+				.open(viewer);
+	}
 
-		final Menu menu = switch (entry.type()) {
-			case INVENTORY -> new Menu(54, Component.text(name + "'s Inventory"));
-			case ENDER_CHEST -> new Menu(InventoryType.ENDER_CHEST, Component.text(name + "'s Ender Chest"));
-			case SHULKER_BOX -> new Menu(InventoryType.SHULKER_BOX, Component.text(name + "'s Shulker Box"));
-			case ITEM -> new Menu(9, Component.text(name + "'s Item"));
-			case VAULT -> new Menu(Math.max(9, entry.items().size()), Component.text(name + "'s Vault " + entry.vault()));
-		};
+	private @NotNull Menu menu(@NotNull Player viewer, @NotNull Player owner, @NotNull String key,
+						   @NotNull UnaryOperator<String> placeholders, @NotNull List<ItemStack> items) {
+		final MenuLayout layout = MenuLayout.from(Mist.INSTANCE.config()
+				.get(ConfigType.RENDER_MENU)
+				.getSection(key));
 
-		for (int i = 0; i < entry.items().size(); i++) {
-			final ItemStack item = entry.items().get(i);
+		final Component title = TextParser.parse(owner, placeholders.apply(layout.title()),
+				Placeholder.unparsed("player", owner.getName()));
 
-			if (item != null) {
-				menu.item(i, item);
+		final Menu menu = layout.type() != null
+						? new Menu(layout.type(), title)
+						: new Menu(layout.size(items.size()), title);
+
+		fill(menu, layout, items, owner, viewer);
+		return menu;
+	}
+
+	private void fill(@NotNull Menu menu, @NotNull MenuLayout layout, @NotNull List<ItemStack> items,
+					  @NotNull Player owner, @NotNull Player viewer) {
+		final int size = menu.getInventory().getSize();
+
+		for (MenuLayout.Decoration decoration : layout.decorations()) {
+			final ItemStack item = decoration.item(viewer);
+
+			for (int slot : decoration.slots()) {
+				if (slot >= 0 && slot < size) {
+					menu.item(slot, item);
+				}
 			}
 		}
 
-		menu.open(viewer);
+		for (int i = 0; i < items.size(); i++) {
+			final ItemStack item = items.get(i);
+			final int slot = layout.slot(i);
+
+			if (item != null && !item.getType().isAir() && slot >= 0 && slot < size) {
+				if (Tag.SHULKER_BOXES.isTagged(item.getType())) {
+					menu.item(slot, item, click -> openShulker(viewer, owner, item, menu));
+				} else {
+					menu.item(slot, item);
+				}
+			}
+		}
+	}
+
+	private void openShulker(@NotNull Player viewer, @NotNull Player owner, @NotNull ItemStack shulker, @NotNull Menu parent) {
+		final Menu menu = menu(viewer, owner, "shulker_box", UnaryOperator.identity(), ShulkerUtil.contents(shulker));
+
+		menu.onClose(event -> {
+			if (event.getReason() == InventoryCloseEvent.Reason.PLAYER) {
+				Mist.INSTANCE.scheduler().runAtEntity(viewer, task -> parent.open(viewer));
+			}
+		});
+
+		Mist.INSTANCE.scheduler().runAtEntity(viewer, task -> menu.open(viewer));
 	}
 
 	public static @NotNull InventoryRenderService get() {

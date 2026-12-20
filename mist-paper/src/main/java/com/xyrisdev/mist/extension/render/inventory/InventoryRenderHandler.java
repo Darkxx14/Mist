@@ -1,250 +1,151 @@
 package com.xyrisdev.mist.extension.render.inventory;
 
+import com.xyrisdev.library.config.CachableConfiguration;
 import com.xyrisdev.mist.Mist;
 import com.xyrisdev.mist.api.chat.context.ChatContext;
-import com.xyrisdev.mist.hook.impl.AxVaultsHook;
-import com.xyrisdev.mist.extension.render.inventory.impl.InventoryRenderService;
-import net.kyori.adventure.text.event.ClickCallback;
-import java.time.Duration;
-import com.xyrisdev.mist.api.chat.extension.ExtensionHandler;
 import com.xyrisdev.mist.extension.render.common.RenderHandler;
-import com.xyrisdev.mist.extension.render.config.RenderConfiguration;
-import com.xyrisdev.mist.extension.render.inventory.impl.object.InventoryRenderRequest;
-import com.xyrisdev.mist.extension.render.inventory.impl.object.InventoryRenderType;
-import com.xyrisdev.mist.util.inventory.ShulkerUtil;
+import com.xyrisdev.mist.extension.render.common.RenderPermission;
+import com.xyrisdev.mist.extension.render.config.RenderSection;
+import com.xyrisdev.mist.extension.render.inventory.impl.InventoryRenderService;
+import com.xyrisdev.mist.extension.render.inventory.type.EnderChestRender;
+import com.xyrisdev.mist.extension.render.inventory.type.ItemRender;
+import com.xyrisdev.mist.extension.render.inventory.type.PlayerInventoryRender;
+import com.xyrisdev.mist.extension.render.inventory.type.ShulkerBoxRender;
+import com.xyrisdev.mist.extension.render.inventory.type.VaultRender;
 import com.xyrisdev.mist.util.text.TextParser;
+import com.xyrisdev.mist.util.time.DurationParser;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
-import org.atteo.evo.inflector.English;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
-// todo: make menus configurable
-@SuppressWarnings("java:S1135")
-public record InventoryRenderHandler(@NotNull RenderConfiguration config) implements RenderHandler {
+public final class InventoryRenderHandler implements RenderHandler {
 
-	@ExtensionHandler
+	private final List<Entry> entries;
+	private final Duration expiry;
+
+	public InventoryRenderHandler(@NotNull CachableConfiguration config) {
+		this.expiry = DurationParser.parse(config.getString("share_expiry", "10 minutes"));
+		InventoryRenderService.get().limits(this.expiry, config.getInt("shares_per_player", 5));
+
+		final List<InventoryRender> renders = List.of(
+				new PlayerInventoryRender(),
+				new ItemRender(config.getBoolean("pluralize_items")),
+				new EnderChestRender(),
+				new VaultRender(),
+				new ShulkerBoxRender()
+		);
+
+		renders.forEach(render -> RenderPermission.register(render.key()));
+
+		this.entries = renders.stream()
+				.map(render -> new Entry(render, RenderSection.from(config.getSection(render.key()))))
+				.filter(entry -> entry.section().enabled())
+				.toList();
+	}
+
+	@Override
 	public void handle(@NotNull ChatContext ctx) {
 		final String message = ctx.plain();
-		final Player player = ctx.sender();
 
-		if (this.config.inventory().enabled()) {
-			for (String prefix : this.config.inventory().prefix()) {
-				if (message.contains(prefix)) {
-					render(ctx, player, InventoryRenderType.INVENTORY, this.config.inventory().processor(), prefix);
-				}
-			}
-		}
-
-		if (this.config.item().enabled()) {
-			for (String prefix : this.config.item().prefix()) {
-				if (message.contains(prefix)) {
-					render(ctx, player, InventoryRenderType.ITEM, this.config.item().processor(), prefix);
-				}
-			}
-		}
-
-		if (this.config.enderChest().enabled()) {
-			for (String prefix : this.config.enderChest().prefix()) {
-				if (message.contains(prefix)) {
-					render(ctx, player, InventoryRenderType.ENDER_CHEST, this.config.enderChest().processor(), prefix);
-				}
-			}
-		}
-
-		if (this.config.vault().enabled()) {
-			for (String prefix : this.config.vault().prefix()) {
-				renderVaults(ctx, player, message, prefix);
-			}
-		}
-
-		if (this.config.shulkerBox().enabled()) {
-			for (String prefix : this.config.shulkerBox().prefix()) {
-				if (message.contains(prefix)) {
-					render(ctx, player, InventoryRenderType.SHULKER_BOX, this.config.shulkerBox().processor(), prefix);
+		for (Entry entry : this.entries) {
+			for (String prefix : entry.section().prefix()) {
+				for (Match match : matches(message, prefix)) {
+					share(ctx, entry, match);
 				}
 			}
 		}
 	}
 
-	private void renderVaults(@NotNull ChatContext ctx, @NotNull Player player, @NotNull String message, @NotNull String prefix) {
+	private void share(@NotNull ChatContext ctx, @NotNull Entry entry, @NotNull Match match) {
+		final Player player = ctx.sender();
+		if (!RenderPermission.has(player, entry.render().key())) {
+			return;
+		}
+
+		final List<ItemStack> items = entry.render().collect(player, match.number());
+
+		if (items == null) {
+			return;
+		}
+
+		final UUID id = InventoryRenderService.get().capture(player, entry.render(), items, match.number());
+
+		final Component display = entry.render().decorate(display(player, entry, id, match.number()), items);
+
+		replace(ctx, match, display);
+	}
+
+	private static void replace(@NotNull ChatContext ctx, @NotNull Match match, @NotNull Component text) {
+		ctx.message(ctx.message().replaceText(builder -> builder.matchLiteral(match.text()).replacement(text)));
+	}
+
+	private static @NotNull List<Match> matches(@NotNull String message, @NotNull String prefix) {
 		final int at = prefix.indexOf("$num");
 
 		if (at < 0) {
-			return;
+			return message.contains(prefix) ? List.of(new Match(prefix, 0)) : List.of();
 		}
 
 		final Matcher matcher = Pattern.compile(
 				Pattern.quote(prefix.substring(0, at)) + "([1-9][0-9]{0,2})" + Pattern.quote(prefix.substring(at + 4))
 		).matcher(message);
-		final Set<String> done = new HashSet<>();
+		final List<Match> matches = new ArrayList<>();
 
 		while (matcher.find()) {
-			if (!done.add(matcher.group())) {
-				continue;
-			}
+			final Match match = new Match(matcher.group(), Integer.parseInt(matcher.group(1)));
 
-			final int number = Integer.parseInt(matcher.group(1));
-			final List<ItemStack> items = AxVaultsHook.vault(player, number);
-
-			if (items != null) {
-				share(ctx, player, InventoryRenderType.VAULT, this.config.vault().processor(), matcher.group(), items, number);
-			}
-		}
-	}
-
-	private void render(@NotNull ChatContext ctx, @NotNull Player player, @NotNull InventoryRenderType type, @NotNull String processor, @NotNull String prefix) {
-		share(ctx, player, type, processor, prefix, collect(player, type), 0);
-	}
-
-	private void share(@NotNull ChatContext ctx, @NotNull Player player, @NotNull InventoryRenderType type, @NotNull String processor,
-					   @NotNull String prefix, @NotNull List<ItemStack> items, int vault) {
-
-		final UUID id = InventoryRenderRequest.builder()
-				.owner(player)
-				.type(type)
-				.items(items)
-				.vault(vault)
-				.build()
-				.capture();
-
-		final List<String> hoverText = switch (type) {
-			case INVENTORY -> this.config.inventory().hoverText();
-			case ITEM -> List.of();
-			case ENDER_CHEST -> this.config.enderChest().hoverText();
-			case SHULKER_BOX -> this.config.shulkerBox().hoverText();
-			case VAULT -> this.config.vault().hoverText().stream()
-					.map(line -> line.replace("<vault>", String.valueOf(vault)))
-					.toList();
-		};
-
-		final Component display = displayComponent(
-				player,
-				type,
-				processor.replace("<vault>", String.valueOf(vault)),
-				id,
-				items,
-				hoverText
-		);
-
-		ctx.message(ctx.message().replaceText(builder ->
-				builder.matchLiteral(prefix).replacement(display)
-		));
-	}
-
-	private @NotNull List<ItemStack> collect(@NotNull Player player, @NotNull InventoryRenderType type) {
-		return switch (type) {
-			case INVENTORY -> {
-				final List<ItemStack> items = new ArrayList<>();
-
-				for (ItemStack item : player.getInventory().getContents()) {
-					items.add(item != null ? item.clone() : null);
-				}
-
-				yield items;
-			}
-
-			case ITEM -> List.of(player.getInventory().getItemInMainHand().clone());
-
-			case ENDER_CHEST -> {
-				final List<ItemStack> items = new ArrayList<>();
-
-				for (ItemStack item : player.getEnderChest().getContents()) {
-					items.add(item != null ? item.clone() : null);
-				}
-
-				yield items;
-			}
-
-			case VAULT -> List.of();
-
-			case SHULKER_BOX -> {
-				final ItemStack hand = player.getInventory().getItemInMainHand();
-
-				if (hand.getType().name().contains("SHULKER_BOX")) {
-					yield ShulkerUtil.contents(hand);
-				}
-
-				yield List.of();
-			}
-		};
-	}
-
-	private @NotNull Component displayComponent(
-			@NotNull Player player, @NotNull InventoryRenderType type,
-			@NotNull String processor, @NotNull UUID id,
-			@NotNull List<ItemStack> items, @NotNull List<String> hoverText
-	) {
-		Component result = TextParser.parse(player, processor)
-				.clickEvent(
-						ClickEvent.callback(
-									audience -> {
-										if (audience instanceof Player clicker) {
-											Mist.INSTANCE.scheduler().runAtEntity(clicker, task ->
-													InventoryRenderService.get().render(clicker, id)
-											);
-										}
-									},
-									ClickCallback.Options.builder()
-											.uses(ClickCallback.UNLIMITED_USES)
-											.lifetime(Duration.ofHours(1))
-											.build()
-							)
-				);
-
-		result = result.insertion("mist:share:" + id);
-
-		if (type == InventoryRenderType.ITEM && !items.isEmpty()) {
-			final ItemStack item = items.getFirst();
-
-			if (item != null && !item.getType().isAir()) {
-				final int amount = item.getAmount();
-
-				final Component itemName = item.hasItemMeta() && item.getItemMeta().hasDisplayName()
-						? item.getItemMeta().displayName()
-						: item.hasItemMeta() && item.getItemMeta().hasItemName()
-						  ? item.getItemMeta().itemName()
-						  : Component.text(
-						English.plural(
-								Arrays.stream(item.getType().name().split("_"))
-										.map(word -> word.charAt(0) + word.substring(1).toLowerCase())
-										.collect(Collectors.joining(" ")),
-								amount
-						)
-				);
-
-				result = result.replaceText(builder ->
-						builder.matchLiteral("<item>").replacement(itemName)
-				);
-
-				return result.hoverEvent(item);
+			if (!matches.contains(match)) {
+				matches.add(match);
 			}
 		}
 
-		if (!hoverText.isEmpty()) {
-			final Component hover = Component.join(
-					JoinConfiguration.separator(Component.newline()),
-					hoverText.stream()
-							.map(line -> TextParser.parse(player, line))
-							.toList()
-			);
+		return matches;
+	}
 
-			result = result.hoverEvent(HoverEvent.showText(hover));
+	private @NotNull Component display(@NotNull Player player, @NotNull Entry entry, @NotNull UUID id, int number) {
+		final RenderSection section = entry.section();
+		final Component display = TextParser.parse(player, entry.render().fill(section.processor(), number))
+				.clickEvent(ClickEvent.callback(
+						audience -> {
+							if (audience instanceof Player clicker) {
+								Mist.INSTANCE.scheduler().runAtEntity(clicker, task ->
+										InventoryRenderService.get().render(clicker, id)
+								);
+							}
+						},
+						ClickCallback.Options.builder()
+								.uses(ClickCallback.UNLIMITED_USES)
+								.lifetime(this.expiry)
+								.build()
+				))
+
+				.insertion("mist:share:" + id);
+
+		if (section.hoverText().isEmpty()) {
+			return display;
 		}
 
-		return result;
+		return display.hoverEvent(HoverEvent.showText(Component.join(
+				JoinConfiguration.separator(Component.newline()),
+				section.hoverText().stream()
+						.map(line -> TextParser.parse(player, entry.render().fill(line, number)))
+						.toList()
+		)));
 	}
+
+	private record Entry(@NotNull InventoryRender render, @NotNull RenderSection section) {}
+
+	private record Match(@NotNull String text, int number) {}
 }

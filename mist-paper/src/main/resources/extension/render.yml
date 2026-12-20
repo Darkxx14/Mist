@@ -10,7 +10,14 @@
 # - prefix: triggers used in chat messages
 # - processor: rendered display text
 # - hover_text: text shown on hover
+# - pluralize_items: "Diamonds" for a stack without a custom name (english only)
+# - share_expiry: how long a share can be opened, such as "10 minutes" or "2 hours"
+# - shares_per_player: newest shares kept per player, older ones stop opening
 #
+pluralize_items: true
+share_expiry: 10 minutes
+shares_per_player: 5
+
 inventory:
   enabled: true
   prefix:
@@ -68,4 +75,4 @@ command:
 
 # do not edit this value
 # used for automatic migration tracking
-config_version: 2
+config_version: 3

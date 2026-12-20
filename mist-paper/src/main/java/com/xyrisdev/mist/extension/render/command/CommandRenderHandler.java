@@ -2,7 +2,8 @@ package com.xyrisdev.mist.extension.render.command;
 
 import com.xyrisdev.mist.api.chat.context.ChatContext;
 import com.xyrisdev.mist.extension.render.common.RenderHandler;
-import com.xyrisdev.mist.extension.render.config.RenderConfiguration;
+import com.xyrisdev.mist.extension.render.common.RenderPermission;
+import com.xyrisdev.mist.extension.render.config.RenderSection;
 import com.xyrisdev.mist.util.text.TextParser;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -11,13 +12,15 @@ import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
-public record CommandRenderHandler(RenderConfiguration config) implements RenderHandler {
+public record CommandRenderHandler(RenderSection section) implements RenderHandler {
+
+	public CommandRenderHandler {
+		RenderPermission.register("command");
+	}
 
 	@Override
 	public void handle(@NotNull ChatContext ctx) {
-		final RenderConfiguration.SectionConfig section = config.command();
-
-		if (!section.enabled()) {
+		if (!section.enabled() || !RenderPermission.has(ctx.sender(), "command")) {
 			return;
 		}
 

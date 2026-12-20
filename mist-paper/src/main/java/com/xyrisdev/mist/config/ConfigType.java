@@ -81,6 +81,16 @@ public enum ConfigType {
 			)
 	),
 
+	RENDER_MENU(
+			"menus/render_menu.yml",
+			new MigrationContext(
+					"menus/render_menu.yml",
+					"config_version",
+					"backup",
+					true
+			)
+	),
+
 	// misc extensions
 	ANNOUNCEMENTS(
 			"misc/announcements.yml",

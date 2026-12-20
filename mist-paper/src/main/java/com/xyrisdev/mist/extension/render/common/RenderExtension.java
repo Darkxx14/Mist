@@ -6,8 +6,8 @@ import com.xyrisdev.mist.api.chat.extension.ExtensionHandler;
 import com.xyrisdev.mist.api.chat.extension.MistExtension;
 import com.xyrisdev.mist.config.ConfigType;
 import com.xyrisdev.mist.extension.render.command.CommandRenderHandler;
-import com.xyrisdev.mist.extension.render.config.RenderConfiguration;
-import com.xyrisdev.mist.extension.render.config.loader.RenderConfigurationLoader;
+import com.xyrisdev.library.config.CachableConfiguration;
+import com.xyrisdev.mist.extension.render.config.RenderSection;
 import com.xyrisdev.mist.extension.render.inventory.InventoryRenderHandler;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,13 +23,11 @@ public class RenderExtension {
 	private final List<RenderHandler> handlers;
 
 	public RenderExtension() {
-		final RenderConfiguration config = RenderConfigurationLoader.load(
-				Mist.INSTANCE.config().get(ConfigType.RENDER)
-		);
+		final CachableConfiguration config = Mist.INSTANCE.config().get(ConfigType.RENDER);
 
 		this.handlers = List.of(
 				new InventoryRenderHandler(config),
-				new CommandRenderHandler(config)
+				new CommandRenderHandler(RenderSection.from(config.getSection("command")))
 		);
 	}
 
