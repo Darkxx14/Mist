@@ -32,7 +32,6 @@ public final class ItemRender implements InventoryRender {
     public @Nullable @Unmodifiable List<ItemStack> collect(@NotNull Player player, int number) {
         final ItemStack hand = player.getInventory().getItemInMainHand();
 
-        // empty hand, leave as it is
         return hand.getType().isAir() ? null : List.of(hand.clone());
     }
 
@@ -58,7 +57,6 @@ public final class ItemRender implements InventoryRender {
                 .map(word -> word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT))
                 .collect(Collectors.joining(" "));
 
-        // "Oak Planks" already is plural, "Seagrass" only ends like one
         final boolean plural = material.endsWith("s") && !material.endsWith("ss");
 
         return Component.text(plural ? material : English.plural(material));

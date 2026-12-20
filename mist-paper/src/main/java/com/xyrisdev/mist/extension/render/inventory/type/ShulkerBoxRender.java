@@ -21,7 +21,6 @@ public final class ShulkerBoxRender implements InventoryRender {
 	public @Nullable List<ItemStack> collect(@NotNull Player player, int number) {
 		final ItemStack hand = player.getInventory().getItemInMainHand();
 
-		// no shulker in hand, leave as it is
 		return Tag.SHULKER_BOXES.isTagged(hand.getType())
 				? ShulkerUtil.contents(hand)
 				: null;

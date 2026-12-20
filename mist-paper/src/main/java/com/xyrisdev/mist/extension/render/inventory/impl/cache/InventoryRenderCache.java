@@ -19,7 +19,6 @@ public class InventoryRenderCache {
 	private final Map<Player, Deque<UUID>> index = new ConcurrentHashMap<>();
 	private volatile int maxPerPlayer = 5;
 
-	/** Applied again on reload; shares already made follow the new expiry. */
 	public void limits(@NotNull Duration expiry, int maxPerPlayer) {
 		this.cache.policy().expireAfterWrite().ifPresent(policy -> policy.setExpiresAfter(expiry));
 		this.maxPerPlayer = Math.max(1, maxPerPlayer);
