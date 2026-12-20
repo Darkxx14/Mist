@@ -4,6 +4,7 @@ import com.xyrisdev.mist.api.chat.extension.registry.MistExtensionRegistry;
 import com.xyrisdev.mist.api.event.MistEvent;
 import com.xyrisdev.mist.api.event.MistEventBus;
 import com.xyrisdev.mist.api.event.internal.impl.MistEventBusImpl;
+import com.xyrisdev.mist.api.share.MistShares;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -18,6 +19,8 @@ public final class MistAPI {
 
 	private static final MistExtensionRegistry EXTENSIONS = new MistExtensionRegistry();
 	private static final MistEventBus EVENTBUS = new MistEventBusImpl();
+
+	private static volatile MistShares shares;
 
 	private MistAPI() {}
 
@@ -45,5 +48,27 @@ public final class MistAPI {
 	 */
 	public static @NotNull MistEventBus eventBus() {
 		return EVENTBUS;
+	}
+
+	/**
+	 * Returns the lookup for items players shared in chat.
+	 *
+	 * @return the shares
+	 * @throws IllegalStateException if Mist is not enabled yet
+	 * @since 1.2.1
+	 */
+	public static @NotNull MistShares shares() {
+		if (shares == null) {
+			throw new IllegalStateException("Mist is not enabled yet");
+		}
+
+		return shares;
+	}
+
+	/**
+	 * Called by Mist on enable. Not for use by other plugins.
+	 */
+	public static void shares(@NotNull MistShares provider) {
+		shares = provider;
 	}
 }

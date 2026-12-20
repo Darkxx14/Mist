@@ -1,6 +1,10 @@
 package com.xyrisdev.mist.extension.render.inventory.impl;
 
 import com.xyrisdev.library.menu.Menu;
+import com.xyrisdev.mist.api.MistAPI;
+import com.xyrisdev.mist.api.event.share.MistShareEvent;
+import com.xyrisdev.mist.api.share.MistShare;
+import com.xyrisdev.mist.api.share.MistShares;
 import com.xyrisdev.mist.extension.render.inventory.impl.cache.InventoryRenderCache;
 import com.xyrisdev.mist.extension.render.inventory.impl.object.InventoryRenderEntry;
 import com.xyrisdev.mist.Mist;
@@ -17,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.List;
@@ -24,7 +29,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 @SuppressWarnings("java:S6548")
-public class InventoryRenderService {
+public class InventoryRenderService implements MistShares {
 
 	private static final InventoryRenderService INSTANCE = new InventoryRenderService();
 	private final InventoryRenderCache cache = new InventoryRenderCache();
@@ -37,7 +42,26 @@ public class InventoryRenderService {
 		final InventoryRenderEntry entry = new InventoryRenderEntry(UUID.randomUUID(), owner, render, filled, number);
 
 		this.cache.put(entry);
+		MistAPI.eventBus().post(new MistShareEvent(share(entry)));
 		return entry.id();
+	}
+
+	@Override
+	public @Nullable MistShare get(@NotNull UUID id) {
+		final InventoryRenderEntry entry = this.cache.get(id);
+
+		return entry != null ? share(entry) : null;
+	}
+
+	private static @NotNull MistShare share(@NotNull InventoryRenderEntry entry) {
+		return new MistShare(
+				entry.id(),
+				entry.owner().getUniqueId(),
+				entry.owner().getName(),
+				entry.render().key(),
+				entry.number(),
+				entry.items().stream().map(ItemStack::clone).toList()
+		);
 	}
 
 	public void limits(@NotNull Duration expiry, int maxPerPlayer) {

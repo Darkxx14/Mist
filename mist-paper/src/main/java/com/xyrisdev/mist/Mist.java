@@ -5,7 +5,9 @@ import com.tcoded.folialib.impl.PlatformScheduler;
 import com.xyrisdev.library.lib.Library;
 import com.xyrisdev.mist.api.chat.processor.ChatProcessor;
 import com.xyrisdev.mist.command.internal.MistCommandManager;
+import com.xyrisdev.mist.api.MistAPI;
 import com.xyrisdev.mist.config.ConfigType;
+import com.xyrisdev.mist.extension.render.inventory.impl.InventoryRenderService;
 import com.xyrisdev.mist.config.registry.ConfigRegistry;
 import com.xyrisdev.mist.data.DatabaseProvider;
 import com.xyrisdev.mist.data.DatabaseProviders;
@@ -94,6 +96,7 @@ public enum Mist {
 		AsyncChatListener.listener().register();
 		PlayerJoinListener.listener().register();
 		PlayerQuitListener.listener().register();
+		MistAPI.shares(InventoryRenderService.get());
 
 		MistCommandManager.of(this.plugin);
 	}
